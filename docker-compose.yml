@@ -1,0 +1,49 @@
+services:
+  postgres:
+    image: postgres:18.2
+    container_name: product-search-postgres
+    environment:
+      POSTGRES_DB: product_search
+      POSTGRES_USER: product_search
+      POSTGRES_PASSWORD: product_search
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U product_search -d product_search"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - ./postgres_data:/var/lib/postgresql/data
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.0
+    container_name: product-search-elasticsearch
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+    ports:
+      - "9200:9200"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9200/_cluster/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+
+  app:
+    build:
+      context: .
+    container_name: product-search-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/product_search
+      DB_USERNAME: product_search
+      DB_PASSWORD: product_search
+      ELASTICSEARCH_URI: http://elasticsearch:9200
+    ports:
+      - "8080:8080"
