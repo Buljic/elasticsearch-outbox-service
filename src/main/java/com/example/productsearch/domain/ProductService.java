@@ -43,4 +43,26 @@ public class ProductService {
         ));
         return ProductResponse.from(savedProduct);
     }
+
+    @Transactional
+    public ProductResponse update(UUID productId, ProductCommand command) {
+        Product product = productRepository.findById(productId)
+                .orElseThrow(() -> new ProductNotFoundException(productId));
+
+        String normalizedSku = command.normalizedSku();
+        if (productRepository.existsBySkuAndIdNot(normalizedSku, productId)) {
+            throw new DuplicateSkuException(normalizedSku);
+        }
+
+        Instant now = Instant.now(clock);
+        product.update(command, now);
+        return ProductResponse.from(productRepository.save(product));
+    }
+
+    @Transactional(readOnly = true)
+    public ProductResponse getById(UUID productId) {
+        return productRepository.findById(productId)
+                .map(ProductResponse::from)
+                .orElseThrow(() -> new ProductNotFoundException(productId));
+    }
 }

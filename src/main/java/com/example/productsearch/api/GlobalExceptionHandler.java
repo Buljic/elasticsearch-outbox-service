@@ -1,6 +1,7 @@
 package com.example.productsearch.api;
 
 import com.example.productsearch.domain.DuplicateSkuException;
+import com.example.productsearch.domain.ProductNotFoundException;
 import java.time.Instant;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
@@ -8,9 +9,15 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    @ExceptionHandler(ProductNotFoundException.class)
+    ResponseEntity<ApiErrorResponse> handleNotFound(ProductNotFoundException exception) {
+        return build(HttpStatus.NOT_FOUND, exception.getMessage());
+    }
 
     @ExceptionHandler(DuplicateSkuException.class)
     ResponseEntity<ApiErrorResponse> handleConflict(DuplicateSkuException exception) {
@@ -25,6 +32,14 @@ public class GlobalExceptionHandler {
                 .map(error -> error.getField() + " " + error.getDefaultMessage())
                 .collect(Collectors.joining(", "));
         return build(HttpStatus.BAD_REQUEST, message);
+    }
+
+    @ExceptionHandler({
+            IllegalArgumentException.class,
+            MethodArgumentTypeMismatchException.class
+    })
+    ResponseEntity<ApiErrorResponse> handleBadRequest(Exception exception) {
+        return build(HttpStatus.BAD_REQUEST, exception.getMessage());
     }
 
     @ExceptionHandler(Exception.class)
