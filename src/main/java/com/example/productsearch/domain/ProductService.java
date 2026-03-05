@@ -1,6 +1,7 @@
 package com.example.productsearch.domain;
 
 import com.example.productsearch.api.ProductResponse;
+import com.example.productsearch.outbox.OutboxEventPublisher;
 import com.example.productsearch.persistence.ProductRepository;
 import java.time.Clock;
 import java.time.Instant;
@@ -12,24 +13,27 @@ import org.springframework.transaction.annotation.Transactional;
 public class ProductService {
 
     private final ProductRepository productRepository;
+    private final OutboxEventPublisher outboxEventPublisher;
     private final Clock clock;
 
-    public ProductService(ProductRepository productRepository, Clock clock) {
+    public ProductService(
+            ProductRepository productRepository,
+            OutboxEventPublisher outboxEventPublisher,
+            Clock clock
+    ) {
         this.productRepository = productRepository;
+        this.outboxEventPublisher = outboxEventPublisher;
         this.clock = clock;
     }
 
     @Transactional
     public ProductResponse create(ProductCommand command) {
-        String normalizedSku = command.normalizedSku();
-        if (productRepository.existsBySku(normalizedSku)) {
-            throw new DuplicateSkuException(normalizedSku);
-        }
+        validateUniqueSku(command.normalizedSku(), null);
 
         Instant now = Instant.now(clock);
         Product savedProduct = productRepository.save(new Product(
                 UUID.randomUUID(),
-                normalizedSku,
+                command.normalizedSku(),
                 command.normalizedName(),
                 command.normalizedDescription(),
                 command.normalizedBrand(),
@@ -41,6 +45,7 @@ public class ProductService {
                 now,
                 now
         ));
+        outboxEventPublisher.publishProductUpsert(savedProduct.getId(), now);
         return ProductResponse.from(savedProduct);
     }
 
@@ -49,14 +54,13 @@ public class ProductService {
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new ProductNotFoundException(productId));
 
-        String normalizedSku = command.normalizedSku();
-        if (productRepository.existsBySkuAndIdNot(normalizedSku, productId)) {
-            throw new DuplicateSkuException(normalizedSku);
-        }
+        validateUniqueSku(command.normalizedSku(), productId);
 
         Instant now = Instant.now(clock);
         product.update(command, now);
-        return ProductResponse.from(productRepository.save(product));
+        Product savedProduct = productRepository.save(product);
+        outboxEventPublisher.publishProductUpsert(savedProduct.getId(), now);
+        return ProductResponse.from(savedProduct);
     }
 
     @Transactional(readOnly = true)
@@ -64,5 +68,14 @@ public class ProductService {
         return productRepository.findById(productId)
                 .map(ProductResponse::from)
                 .orElseThrow(() -> new ProductNotFoundException(productId));
+    }
+
+    private void validateUniqueSku(String sku, UUID excludedProductId) {
+        boolean skuExists = excludedProductId == null
+                ? productRepository.existsBySku(sku)
+                : productRepository.existsBySkuAndIdNot(sku, excludedProductId);
+        if (skuExists) {
+            throw new DuplicateSkuException(sku);
+        }
     }
 }
