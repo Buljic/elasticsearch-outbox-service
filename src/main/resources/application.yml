@@ -26,3 +26,13 @@ management:
   endpoint:
     health:
       show-details: always
+
+app:
+  outbox:
+    dispatcher:
+      enabled: true
+      batch-size: 50
+      fixed-delay-ms: 5000
+      base-backoff: PT2S
+      max-backoff: PT2M
+      max-retries: 10
