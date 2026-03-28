@@ -1,0 +1,60 @@
+{
+  "settings": {
+    "analysis": {
+      "analyzer": {
+        "folded_text": {
+          "tokenizer": "standard",
+          "filter": ["lowercase", "asciifolding"]
+        }
+      }
+    }
+  },
+  "mappings": {
+    "properties": {
+      "id": {
+        "type": "keyword"
+      },
+      "sku": {
+        "type": "keyword"
+      },
+      "name": {
+        "type": "text",
+        "analyzer": "english"
+      },
+      "description": {
+        "type": "text",
+        "analyzer": "english"
+      },
+      "brand": {
+        "type": "keyword",
+        "fields": {
+          "search": {
+            "type": "text",
+            "analyzer": "folded_text"
+          }
+        }
+      },
+      "category": {
+        "type": "keyword"
+      },
+      "price": {
+        "type": "double"
+      },
+      "currency": {
+        "type": "keyword"
+      },
+      "status": {
+        "type": "keyword"
+      },
+      "tags": {
+        "type": "keyword"
+      },
+      "createdAt": {
+        "type": "date"
+      },
+      "updatedAt": {
+        "type": "date"
+      }
+    }
+  }
+}

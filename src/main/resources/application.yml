@@ -28,6 +28,12 @@ management:
       show-details: always
 
 app:
+  elasticsearch:
+    uri: ${ELASTICSEARCH_URI:http://localhost:9200}
+  search:
+    alias-name: products-read
+    index-prefix: products
+    reindex-batch-size: 200
   outbox:
     dispatcher:
       enabled: true
