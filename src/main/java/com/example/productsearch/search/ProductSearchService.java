@@ -5,8 +5,10 @@ import co.elastic.clients.elasticsearch._types.FieldValue;
 import co.elastic.clients.elasticsearch._types.SortOrder;
 import co.elastic.clients.elasticsearch._types.query_dsl.Query;
 import co.elastic.clients.elasticsearch.core.SearchResponse;
+import com.example.productsearch.api.FacetBucketResponse;
 import com.example.productsearch.api.PageResponse;
 import com.example.productsearch.api.ProductSearchResponse;
+import com.example.productsearch.api.SearchFacetResponse;
 import com.example.productsearch.api.SearchHitResponse;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -17,6 +19,9 @@ import org.springframework.util.StringUtils;
 
 @Service
 public class ProductSearchService {
+
+    private static final String BRANDS_AGG = "brands";
+    private static final String CATEGORIES_AGG = "categories";
 
     private final ElasticsearchClient elasticsearchClient;
     private final ElasticsearchIndexManager elasticsearchIndexManager;
@@ -47,7 +52,11 @@ public class ProductSearchService {
                                 .from(criteria.page() * criteria.size())
                                 .size(criteria.size())
                                 .trackTotalHits(track -> track.enabled(true))
-                                .query(buildQuery(criteria));
+                                .query(buildQuery(criteria))
+                                .aggregations(BRANDS_AGG, aggregation -> aggregation
+                                        .terms(terms -> terms.field("brand").size(20)))
+                                .aggregations(CATEGORIES_AGG, aggregation -> aggregation
+                                        .terms(terms -> terms.field("category").size(20)));
                         applySort(request, searchSort, criteria);
                         return request;
                     },
@@ -65,6 +74,10 @@ public class ProductSearchService {
             return new ProductSearchResponse(
                     items,
                     new PageResponse(criteria.page(), criteria.size(), totalElements, totalPages),
+                    new SearchFacetResponse(
+                            toBuckets(response, BRANDS_AGG),
+                            toBuckets(response, CATEGORIES_AGG)
+                    ),
                     response.took()
             );
         } catch (IOException exception) {
@@ -146,5 +159,14 @@ public class ProductSearchService {
 
     private String normalizeFilter(String value) {
         return value.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private List<FacetBucketResponse> toBuckets(SearchResponse<ProductSearchDocument> response, String aggregationName) {
+        if (response.aggregations() == null || response.aggregations().get(aggregationName) == null) {
+            return List.of();
+        }
+        return response.aggregations().get(aggregationName).sterms().buckets().array().stream()
+                .map(bucket -> new FacetBucketResponse(bucket.key().stringValue(), bucket.docCount()))
+                .toList();
     }
 }
