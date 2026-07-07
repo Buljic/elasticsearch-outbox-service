@@ -11,6 +11,7 @@ import com.example.productsearch.api.ProductSearchResponse;
 import com.example.productsearch.api.SearchFacetResponse;
 import com.example.productsearch.api.SearchHitResponse;
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -157,10 +158,6 @@ public class ProductSearchService {
         }
     }
 
-    private String normalizeFilter(String value) {
-        return value.trim().toLowerCase(Locale.ROOT);
-    }
-
     private List<FacetBucketResponse> toBuckets(SearchResponse<ProductSearchDocument> response, String aggregationName) {
         if (response.aggregations() == null || response.aggregations().get(aggregationName) == null) {
             return List.of();
@@ -168,5 +165,9 @@ public class ProductSearchService {
         return response.aggregations().get(aggregationName).sterms().buckets().array().stream()
                 .map(bucket -> new FacetBucketResponse(bucket.key().stringValue(), bucket.docCount()))
                 .toList();
+    }
+
+    private String normalizeFilter(String value) {
+        return value.trim().toLowerCase(Locale.ROOT);
     }
 }

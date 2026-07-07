@@ -2,6 +2,7 @@ package com.example.productsearch.api;
 
 import com.example.productsearch.domain.DuplicateSkuException;
 import com.example.productsearch.domain.ProductNotFoundException;
+import jakarta.validation.ConstraintViolationException;
 import java.time.Instant;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
@@ -24,6 +25,15 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.CONFLICT, exception.getMessage());
     }
 
+    @ExceptionHandler({
+            IllegalArgumentException.class,
+            ConstraintViolationException.class,
+            MethodArgumentTypeMismatchException.class
+    })
+    ResponseEntity<ApiErrorResponse> handleBadRequest(Exception exception) {
+        return build(HttpStatus.BAD_REQUEST, exception.getMessage());
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ResponseEntity<ApiErrorResponse> handleValidation(MethodArgumentNotValidException exception) {
         String message = exception.getBindingResult()
@@ -32,14 +42,6 @@ public class GlobalExceptionHandler {
                 .map(error -> error.getField() + " " + error.getDefaultMessage())
                 .collect(Collectors.joining(", "));
         return build(HttpStatus.BAD_REQUEST, message);
-    }
-
-    @ExceptionHandler({
-            IllegalArgumentException.class,
-            MethodArgumentTypeMismatchException.class
-    })
-    ResponseEntity<ApiErrorResponse> handleBadRequest(Exception exception) {
-        return build(HttpStatus.BAD_REQUEST, exception.getMessage());
     }
 
     @ExceptionHandler(Exception.class)
