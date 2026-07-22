@@ -109,6 +109,7 @@ public class ProductSearchService {
         if (criteria.minPrice() != null || criteria.maxPrice() != null) {
             filters.add(Query.of(query -> query.range(range -> range
                     .number(number -> {
+                        number.field("price");
                         if (criteria.minPrice() != null) {
                             number.gte(criteria.minPrice().doubleValue());
                         }

@@ -4,15 +4,15 @@ import com.example.productsearch.domain.OutboxEvent;
 import com.example.productsearch.outbox.OutboxDispatcherService;
 import com.example.productsearch.persistence.OutboxEventRepository;
 import com.example.productsearch.persistence.ProductRepository;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import java.time.Duration;
 import java.util.List;
 import org.elasticsearch.client.Request;
 import org.elasticsearch.client.ResponseException;
 import org.elasticsearch.client.RestClient;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -37,7 +37,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Testcontainers(disabledWithoutDocker = true)
-@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class ProductSearchIntegrationTest {
 
     @Container
@@ -46,7 +45,9 @@ class ProductSearchIntegrationTest {
     @Container
     static ElasticsearchContainer elasticsearch = new ElasticsearchContainer(
             "docker.elastic.co/elasticsearch/elasticsearch:8.19.0")
+            .withStartupTimeout(Duration.ofMinutes(3))
             .withEnv("xpack.security.enabled", "false")
+            .withEnv("action.destructive_requires_name", "false")
             .withEnv("discovery.type", "single-node")
             .withEnv("ES_JAVA_OPTS", "-Xms512m -Xmx512m");
 

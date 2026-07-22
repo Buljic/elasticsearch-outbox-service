@@ -6,7 +6,7 @@ create table products (
     brand varchar(128) not null,
     category varchar(128) not null,
     price numeric(19, 2) not null,
-    currency char(3) not null,
+    currency varchar(3) not null,
     status varchar(32) not null,
     created_at timestamp with time zone not null,
     updated_at timestamp with time zone not null

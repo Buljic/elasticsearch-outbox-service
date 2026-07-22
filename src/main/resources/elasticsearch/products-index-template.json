@@ -19,11 +19,11 @@
       },
       "name": {
         "type": "text",
-        "analyzer": "english"
+        "analyzer": "folded_text"
       },
       "description": {
         "type": "text",
-        "analyzer": "english"
+        "analyzer": "folded_text"
       },
       "brand": {
         "type": "keyword",

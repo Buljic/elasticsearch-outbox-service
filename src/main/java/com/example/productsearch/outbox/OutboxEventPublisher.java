@@ -3,11 +3,10 @@ package com.example.productsearch.outbox;
 import com.example.productsearch.domain.OutboxEvent;
 import com.example.productsearch.domain.OutboxEventStatus;
 import com.example.productsearch.persistence.OutboxEventRepository;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.ObjectMapper;
 
 @Component
 public class OutboxEventPublisher {
@@ -39,10 +38,6 @@ public class OutboxEventPublisher {
     }
 
     private String serialize(OutboxEventPayload payload) {
-        try {
-            return objectMapper.writeValueAsString(payload);
-        } catch (JsonProcessingException exception) {
-            throw new IllegalStateException("Failed to serialize outbox payload", exception);
-        }
+        return objectMapper.writeValueAsString(payload);
     }
 }

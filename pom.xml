@@ -15,7 +15,7 @@
     <artifactId>product-search-service</artifactId>
     <version>0.0.1-SNAPSHOT</version>
     <name>product-search-service</name>
-    <description>Portfolio-grade product search service with PostgreSQL, Elasticsearch, and transactional outbox</description>
+    <description>Product search service with PostgreSQL, Elasticsearch, and a transactional outbox</description>
 
     <properties>
         <java.version>25</java.version>
@@ -54,8 +54,16 @@
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
         <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-flyway</artifactId>
+        </dependency>
+        <dependency>
             <groupId>org.flywaydb</groupId>
             <artifactId>flyway-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-postgresql</artifactId>
         </dependency>
         <dependency>
             <groupId>org.postgresql</groupId>

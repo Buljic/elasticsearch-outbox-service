@@ -1,72 +1,33 @@
 # Product Search Service
 
-Product search service built with Spring Boot 4, PostgreSQL, Elasticsearch, Flyway, and Testcontainers.
+The idea for this service came from a pretty common problem in catalog-style apps: the product data lives in a relational database, but search traffic wants full-text matching, filters, facets and fast pagination, and doing that with SQL LIKE queries gets ugly quickly. So you add a search engine next to the database, and then the real question starts, which is how you keep the two in sync without breaking writes when the search engine is down.
 
-## Why This Exists
+My setup here is PostgreSQL as the system of record and Elasticsearch as a derived read model. Product writes go to Postgres first, and in the same transaction the app writes a row into an outbox table. A scheduled dispatcher polls those outbox rows, loads the product, and upserts it into Elasticsearch. The write path never depends on Elasticsearch being up, which removes the classic dual-write problem where a partial failure leaves the two systems out of sync. The tradeoff is eventual consistency by design, the detail endpoint can reflect a write before the search endpoint catches up.
 
-This service models a common catalog-search architecture used in commerce, subscription, and inventory systems. PostgreSQL stores the canonical product data, while Elasticsearch serves search traffic that needs full-text matching, filters, facets, sorting, and fast pagination.
+None of this is new on its own, the transactional outbox is a documented pattern and versioned index alias swaps are standard Elasticsearch practice. What I wanted was the whole flow working end to end with real integration tests, and honestly most of the effort went into that part.
 
-The search index is treated as a derived read model, not as the source of truth. Product writes are first committed to PostgreSQL, then indexed asynchronously through a transactional outbox. That keeps product writes reliable even when Elasticsearch is temporarily unavailable.
+## What the service does
 
-## Core Capabilities
+- POST /products and PUT /products/{id} write canonical product data to PostgreSQL.
+- GET /products/{id} reads it back from PostgreSQL.
+- GET /search runs the search with q, category, brand, minPrice, maxPrice, sort, page and size parameters.
+- POST /reindex rebuilds the search index from PostgreSQL and swaps the alias.
 
-- PostgreSQL as the system of record for product data
-- Elasticsearch as a dedicated search index, not a second write target
-- Transactional outbox to avoid the dual-write problem
-- Typo-tolerant full-text search with fuzziness and field boosts
-- Exact filters, faceted aggregations, sorting, and pagination
-- Versioned Elasticsearch indices with alias swap for reindexing
-- Integration-test setup with PostgreSQL and Elasticsearch containers
+The search itself does full-text matching with fuzziness and per-field boosts (name strongest, brand.search medium, description lower), plus an explicit boost for exact SKU matches so a SKU search ranks ahead of fuzzy text hits. Brand, category, status, tags and currency work as exact filters, brand and category come back as facets, and sorting covers relevance, price both directions, and created/updated timestamps.
 
-## Architecture
+Reindexing creates fresh indices named products-v{timestamp} behind a products-read alias. POST /reindex bulk-loads products into the new index, refreshes it and atomically moves the alias. The previous indices are intentionally left in place so the alias can be pointed back manually if something looks wrong.
 
-1. `POST /products` and `PUT /products/{id}` write canonical product data into PostgreSQL.
-2. The same database transaction also writes an `outbox_event` row.
-3. A scheduled dispatcher polls pending outbox rows with `FOR UPDATE SKIP LOCKED`.
-4. The dispatcher loads the canonical product from PostgreSQL and upserts a search document into Elasticsearch.
-5. `GET /products/{id}` reads from PostgreSQL.
-6. `GET /search` reads from Elasticsearch only.
+The outbox dispatcher polls with SELECT ... FOR UPDATE SKIP LOCKED so parallel instances do not pick up the same rows, and failures retry with exponential backoff, 2 seconds base, capped at 2 minutes, 10 retries max. After that the event is marked failed with the last error and stays in the table.
 
-This intentionally creates eventual consistency between the write model and the search model. The canonical detail endpoint can reflect a write before the search endpoint catches up.
+## What is not done yet
 
-## Search Design
+- There is no dead-letter queue and no manual replay endpoint, permanently failed events are only visible in the database.
+- No authentication or authorization anywhere, actuator is exposed with health, info and metrics only.
+- Elasticsearch runs as a single node in the tests and the compose file, no multi-node cluster settings were touched.
 
-- Full-text fields:
-  - `name` with strong boost
-  - `brand.search` with medium boost
-  - `description` with lower boost
-- Exact match boost:
-  - `sku` gets an explicit exact-match boost so SKU searches rank ahead of fuzzy text matches
-- Filter fields:
-  - `brand`, `category`, `status`, `tags`, `currency`
-- Facets:
-  - brand
-  - category
-- Sorts:
-  - `relevance`
-  - `price_asc`
-  - `price_desc`
-  - `createdAt_desc`
-  - `updatedAt_desc`
+## Running and testing
 
-## Reindex Strategy
-
-- Search alias: `products-read`
-- Concrete indices: `products-v{timestamp}`
-- `POST /reindex` creates a fresh concrete index, bulk-loads products from PostgreSQL, refreshes it, and atomically swaps the alias
-- Previous indices are intentionally left in place for manual rollback
-
-## Main Endpoints
-
-- `POST /products`
-- `PUT /products/{id}`
-- `GET /products/{id}`
-- `GET /search?q=iphone&category=phones&brand=apple&minPrice=1000&maxPrice=2000&sort=price_asc&page=0&size=20`
-- `POST /reindex`
-
-## Local Run
-
-Start dependencies:
+Start everything with docker compose:
 
 ```bash
 docker compose up --build
@@ -79,20 +40,4 @@ docker compose up postgres elasticsearch
 mvn spring-boot:run
 ```
 
-## Tests
-
-- `OutboxDispatcherServiceTest` verifies retry/backoff behavior on indexing failure
-- `ProductSearchIntegrationTest` uses Testcontainers for PostgreSQL and Elasticsearch
-- The integration test class is configured to skip automatically when Docker is not available on the machine
-
-Run tests:
-
-```bash
-mvn test
-```
-
-Build without tests:
-
-```bash
-mvn -DskipTests package
-```
+The app is Spring Boot 4.0.3 on Java 25. Tests are mvn test, with the outbox retry/backoff behavior covered by a unit test and the full write, index, search, reindex flow covered by an integration test that spins up PostgreSQL 18 and Elasticsearch 8.19 via Testcontainers. The integration class skips automatically when Docker is not available on the machine.
