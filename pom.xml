@@ -11,7 +11,7 @@
         <relativePath/>
     </parent>
 
-    <groupId>com.example</groupId>
+    <groupId>ba.unze.imad</groupId>
     <artifactId>product-search-service</artifactId>
     <version>0.0.1-SNAPSHOT</version>
     <name>product-search-service</name>
