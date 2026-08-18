@@ -12,7 +12,7 @@ Reindexing creates fresh indices named products-v{timestamp} behind the products
 
 The outbox dispatcher polls with SELECT ... FOR UPDATE SKIP LOCKED so multiple instances do not grab the same rows. Failures retry with exponential backoff: 2 seconds base, capped at 2 minutes, up to 10 retries. After that the event is marked FAILED with the last error and stays in the table.
 
-The code is Java 21 under the package root ba.unze.imad.productsearch, built with Spring Boot 3.4.13. PostgreSQL 17 and Elasticsearch 8.16.6 are wired up through docker-compose.yml. Run the whole stack with docker compose up --build, or run only postgres and elasticsearch and start the app with mvn spring-boot:run. Tests use mvn test: the outbox retry and backoff behavior is covered by a unit test that passes, and the full write, index, search and reindex flow is covered by an integration test that spins up PostgreSQL 17 and Elasticsearch 8.16.6 via Testcontainers. The integration test skips automatically when Docker is not available.
+The code is Java 25 under the package root ba.unze.imad.productsearch, built with Spring Boot 4.0.3. PostgreSQL 18.2 and Elasticsearch 8.19.0 are wired up through docker-compose.yml. Run the whole stack with docker compose up --build, or run only postgres and elasticsearch and start the app with mvn spring-boot:run. Tests use mvn test: the outbox retry and backoff behavior is covered by a unit test that passes, and the full write, index, search and reindex flow is covered by an integration test that spins up PostgreSQL 18.2 and Elasticsearch 8.19.0 via Testcontainers. The integration test skips automatically when Docker is not available.
 
 ## What is not done
 
